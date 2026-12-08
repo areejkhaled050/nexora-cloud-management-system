@@ -1,0 +1,19 @@
+# Python virtual environment (each member creates their own)
+.venv/
+venv/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# VM disks and ISO images (large files, never commit)
+*.qcow2
+*.img
+*.iso
+
+# Editor and OS clutter
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
