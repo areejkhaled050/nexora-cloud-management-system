@@ -4,10 +4,197 @@ Team rule: each person writes separate, clearly named functions in their
 own section only. Talk to the owner before changing another section.
 """
 
+import json
+import os
+import subprocess
+import tempfile
+
 
 # ============================================================
 # Person 1: Create Dockerfile + Build Image
 # ============================================================
+
+def create_dockerfile(folder, base_image, run_commands=None, workdir=None,
+                      copy_files=False, expose_port=None, start_command=None,
+                      overwrite=False):
+    """Write a Dockerfile into `folder`.
+
+    The Dockerfile lines are written in this order:
+        FROM <base_image>
+        WORKDIR <workdir>              (if workdir is given)
+        COPY . .                       (if copy_files is True)
+        RUN <command>                  (one line per item in run_commands)
+        EXPOSE <expose_port>           (if expose_port is given)
+        CMD ["arg1", "arg2", ...]      (if start_command is given, JSON exec form)
+
+    Args:
+        folder (str): Folder for the Dockerfile. Created if it does not exist.
+        base_image (str): Base image, for example "alpine:latest". One word, no spaces.
+        run_commands (list of str): Commands to run while building. Optional.
+        workdir (str): Working folder inside the image, for example "/app". Optional.
+        copy_files (bool): Copy the folder's files into the image.
+        expose_port (int): Port number from 1 to 65535. Optional.
+        start_command (list of str): Command run when a container starts,
+            for example ["python", "app.py"]. Optional.
+        overwrite (bool): Replace an existing Dockerfile. If False, an
+            existing Dockerfile is never touched.
+
+    Input values cannot contain line breaks, and run commands cannot end
+    with a backslash, so a value can never add extra Dockerfile instructions.
+
+    Returns:
+        tuple: (True, full path of the Dockerfile) or (False, error message).
+        On failure no Dockerfile is written or changed, and a failed write
+        never leaves a partial Dockerfile behind.
+    """
+    ok, text = _dockerfile_text(base_image, run_commands, workdir, copy_files,
+                                expose_port, start_command)
+    if not ok:
+        return False, text
+
+    if not isinstance(folder, str) or not folder.strip():
+        return False, "Folder must be a non-empty path."
+    folder = os.path.abspath(os.path.expanduser(folder.strip()))
+    path = os.path.join(folder, "Dockerfile")
+
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError as error:
+        return False, f"Could not create folder {folder}: {error}"
+
+    if overwrite:
+        # Write a temporary file first, then swap it in with one atomic step,
+        # so the old Dockerfile stays intact if anything fails.
+        temp_path = None
+        try:
+            fd, temp_path = tempfile.mkstemp(dir=folder, prefix=".Dockerfile.", suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as temp_file:
+                temp_file.write(text)
+            os.replace(temp_path, path)
+        except OSError as error:
+            if temp_path and os.path.exists(temp_path):
+                os.remove(temp_path)
+            return False, f"Could not write {path}: {error}"
+    else:
+        # "x" mode creates the file only if it does not exist yet, so an
+        # existing Dockerfile can never be modified.
+        try:
+            with open(path, "x", encoding="utf-8", newline="\n") as new_file:
+                try:
+                    new_file.write(text)
+                except OSError:
+                    new_file.close()
+                    os.remove(path)  # remove our own partial file
+                    raise
+        except FileExistsError:
+            return False, f"{path} already exists. Use overwrite=True to replace it."
+        except OSError as error:
+            return False, f"Could not write {path}: {error}"
+
+    return True, path
+
+
+def build_image(folder, tag):
+    """Build a Docker image from folder/Dockerfile.
+
+    Runs: docker build -t <tag> <folder>
+
+    This function is synchronous: it waits until the build finishes, which
+    can take minutes. When called from the CustomTkinter GUI, call it from
+    a background thread so the window does not freeze.
+
+    Args:
+        folder (str): Folder that contains the Dockerfile.
+        tag (str): Image name and tag, for example "nexora-demo:1.0".
+
+    Returns:
+        tuple: (True, build output) or (False, error message). Docker's own
+        error text is included when Docker reports one (unknown base image,
+        invalid tag, failing RUN command, Docker daemon not running).
+    """
+    if not isinstance(folder, str) or not folder.strip():
+        return False, "Folder must be a non-empty path."
+    folder = os.path.abspath(os.path.expanduser(folder.strip()))
+    if not os.path.isdir(folder):
+        return False, f"Folder not found: {folder}"
+    if not os.path.isfile(os.path.join(folder, "Dockerfile")):
+        return False, f"No Dockerfile found in {folder}"
+    if not isinstance(tag, str) or not tag.strip():
+        return False, "Image tag must not be empty."
+
+    try:
+        process = subprocess.run(["docker", "build", "-t", tag.strip(), folder],
+                                 capture_output=True, text=True)
+    except FileNotFoundError:
+        return False, "Docker is not installed or not in PATH."
+    except OSError as error:
+        return False, f"Could not run Docker: {error}"
+
+    output = (process.stdout + process.stderr).strip()
+    if process.returncode != 0:
+        return False, f"Build failed:\n{output}"
+    return True, output
+
+
+def _dockerfile_text(base_image, run_commands, workdir, copy_files,
+                     expose_port, start_command):
+    """Build the Dockerfile text without writing a file.
+
+    Returns:
+        tuple: (True, Dockerfile text) or (False, error message).
+    """
+    def check_text(value, field):
+        if not isinstance(value, str) or not value.strip():
+            return f"{field} must be non-empty text."
+        if any(char in value for char in "\n\r\x00"):
+            return f"{field} must not contain line breaks."
+        return None
+
+    error = check_text(base_image, "base_image")
+    if error:
+        return False, error
+    base_image = base_image.strip()
+    if any(char.isspace() for char in base_image):
+        return False, "base_image must be one word without spaces, for example alpine:latest."
+    lines = [f"FROM {base_image}"]
+
+    if workdir is not None:
+        error = check_text(workdir, "workdir")
+        if error:
+            return False, error
+        lines.append(f"WORKDIR {workdir.strip()}")
+
+    if copy_files:
+        lines.append("COPY . .")
+
+    if run_commands is not None:
+        if not isinstance(run_commands, (list, tuple)):
+            return False, "run_commands must be a list of commands."
+        for number, command in enumerate(run_commands, start=1):
+            error = check_text(command, f"run_commands item {number}")
+            if error:
+                return False, error
+            command = command.strip()
+            if command.endswith("\\"):
+                return False, f"run_commands item {number} must not end with a backslash."
+            lines.append(f"RUN {command}")
+
+    if expose_port is not None:
+        if isinstance(expose_port, bool):
+            return False, "expose_port must be a whole number from 1 to 65535."
+        if isinstance(expose_port, str) and expose_port.strip().isdigit():
+            expose_port = int(expose_port.strip())
+        if not isinstance(expose_port, int) or not 1 <= expose_port <= 65535:
+            return False, "expose_port must be a whole number from 1 to 65535."
+        lines.append(f"EXPOSE {expose_port}")
+
+    if start_command is not None:
+        if (not isinstance(start_command, (list, tuple)) or not start_command
+                or not all(isinstance(arg, str) and arg.strip() for arg in start_command)):
+            return False, 'start_command must be a non-empty list of text, for example ["python", "app.py"].'
+        lines.append(f"CMD {json.dumps(list(start_command))}")
+
+    return True, "\n".join(lines) + "\n"
 
 
 # ============================================================

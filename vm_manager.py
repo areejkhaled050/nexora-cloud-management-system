@@ -75,6 +75,54 @@ def _prompt_choice(label, choices, default):
         print(f"  Please choose one of: {', '.join(choices)}.")
 
 
+def make_vm_config(name, ram_mb, cpus, disk_size_gb, disk_format, iso_path):
+    """Turn form values (for example from the GUI) into a VM settings dict.
+
+    Applies the same type checks as prompt_vm_config(): the name and ISO
+    path must not be empty, RAM, CPUs and disk size must be whole numbers
+    greater than 0, and the disk format must be "qcow2" or "raw". Limits
+    such as maximum RAM and whether the ISO exists are checked later by
+    Person 4's validation.
+
+    Args:
+        name, ram_mb, cpus, disk_size_gb, disk_format, iso_path: values as
+        typed in a form. Numbers may be given as text, for example "512".
+
+    Returns:
+        tuple: (True, settings dict in the config.json format) or
+        (False, error message).
+    """
+    if not isinstance(name, str) or not name.strip():
+        return False, "VM name cannot be empty."
+
+    numbers = {}
+    for key, label, value in (("ram_mb", "RAM in MB", ram_mb),
+                              ("cpus", "Number of CPUs", cpus),
+                              ("disk_size_gb", "Disk size in GB", disk_size_gb)):
+        if isinstance(value, bool):
+            return False, f"{label} must be a whole number greater than 0."
+        text = str(value).strip()
+        if not text.isdigit() or int(text) <= 0:
+            return False, f"{label} must be a whole number greater than 0."
+        numbers[key] = int(text)
+
+    disk_format = str(disk_format).strip().lower()
+    if disk_format not in ("qcow2", "raw"):
+        return False, "Disk format must be qcow2 or raw."
+
+    if not isinstance(iso_path, str) or not iso_path.strip():
+        return False, "ISO path cannot be empty."
+
+    return True, {
+        "name": name.strip(),
+        "ram_mb": numbers["ram_mb"],
+        "cpus": numbers["cpus"],
+        "disk_size_gb": numbers["disk_size_gb"],
+        "disk_format": disk_format,
+        "iso_path": os.path.expanduser(iso_path.strip()),
+    }
+
+
 # ============================================================
 # Person 2: Create VM from a config file (JSON)
 # ============================================================
