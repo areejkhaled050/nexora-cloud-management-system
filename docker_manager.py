@@ -123,8 +123,13 @@ def build_image(folder, tag):
         return False, "Image tag must not be empty."
 
     try:
-        process = subprocess.run(["docker", "build", "-t", tag.strip(), folder],
-                                 capture_output=True, text=True)
+        process = subprocess.run(
+                ["docker", "build", "-t", tag.strip(), folder],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace"
+        )
     except FileNotFoundError:
         return False, "Docker is not installed or not in PATH."
     except OSError as error:
@@ -231,9 +236,8 @@ def list_images():
         lowered = error.lower()
         if "permission denied" in lowered:
             raise DockerError(
-              raise DockerError(
-    "Permission denied while accessing Docker. Check your Docker Desktop permissions."
-)
+                   "Permission denied while accessing Docker."
+                   "Check your Docker Desktop permissions."
             )
         if "cannot connect" in lowered or "daemon running" in lowered:
             raise DockerError("Cannot connect to Docker. Make sure Docker Desktop is running.")
