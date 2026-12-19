@@ -201,6 +201,95 @@ def _dockerfile_text(base_image, run_commands, workdir, copy_files,
 # Person 2: List Images + Search Local Image
 # ============================================================
 
+class DockerError(RuntimeError):
+    """Docker is missing, not running, or the command failed.
+
+    The message is written for the user, so the GUI can show it as is.
+    """
+
+
+def list_images():
+    """Return all local Docker images as a list of dicts.
+
+    Each dict has the keys: repository, tag, id, size, created.
+    Raises DockerError if Docker cannot be used.
+    """
+    try:
+        result = subprocess.run(
+            ["docker", "image", "ls", "--format", "{{json .}}"],
+            capture_output=True, text=True, timeout=30,
+        )
+    except FileNotFoundError:
+        raise DockerError("Docker is not installed (the 'docker' command was not found).")
+    except subprocess.TimeoutExpired:
+        raise DockerError("Docker did not answer in time. Is the Docker service running?")
+    except OSError as e:
+        raise DockerError(f"Could not run Docker: {e}")
+
+    if result.returncode != 0:
+        error = result.stderr.strip()
+        lowered = error.lower()
+        if "permission denied" in lowered:
+            raise DockerError(
+              raise DockerError(
+    "Permission denied while accessing Docker. Check your Docker Desktop permissions."
+)
+            )
+        if "cannot connect" in lowered or "daemon running" in lowered:
+            raise DockerError("Cannot connect to Docker. Make sure Docker Desktop is running.")
+        raise DockerError(error or "Docker command failed.")
+
+    images = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            raw = json.loads(line)
+        except json.JSONDecodeError:
+            raise DockerError("Could not read the image list returned by Docker.")
+        # Normalise Docker's field names to the lowercase keys the GUI uses
+        images.append({
+            "repository": raw.get("Repository", ""),
+            "tag": raw.get("Tag", ""),
+            "id": raw.get("ID", ""),
+            "size": raw.get("Size", ""),
+            "created": raw.get("CreatedSince", ""),
+        })
+    return images
+
+
+def search_local_image(query):
+    """Search the local images by name and/or tag (case-insensitive).
+
+    "nginx"        -> name OR tag contains "nginx"
+    "3.19"         -> name OR tag contains "3.19"  (finds alpine:3.19)
+    "nginx:latest" -> name contains "nginx" AND tag contains "latest"
+    ":3.19"        -> tag contains "3.19"
+
+    Returns a list of image dicts (same format as list_images), which is
+    empty when nothing matches. Raises ValueError for an empty query and
+    DockerError if Docker cannot be used.
+    """
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("Please type an image name or tag to search for.")
+
+    query = query.strip().lower()
+    images = list_images()
+
+    if ":" in query:
+        name_part, _, tag_part = query.partition(":")
+        name_part, tag_part = name_part.strip(), tag_part.strip()
+        return [
+            image for image in images
+            if name_part in image["repository"].lower()
+            and tag_part in image["tag"].lower()
+        ]
+
+    return [
+        image for image in images
+        if query in image["repository"].lower() or query in image["tag"].lower()
+    ]
+
 
 # ============================================================
 # Person 3: List Running Containers + Stop Container
