@@ -9,6 +9,11 @@ own section only. Talk to the owner before changing another section.
 
 import os
 
+from vm_validation import (
+    validate_disk_format,
+    validate_vm_name,
+    validate_vm_settings,
+)
 
 # ============================================================
 # Person 1: Create VM with interactive input
@@ -89,3 +94,37 @@ def _prompt_choice(label, choices, default):
 # Person 4: Validation and error handling
 #           (missing ISO, RAM/CPU limits, permissions)
 # ============================================================
+
+def validate_vm_config(config, disk_dir="."):
+    """Check a VM settings dictionary before the VM is created.
+
+    config is the dictionary from prompt_vm_config() or from a JSON file:
+    {"name", "ram_mb", "cpus", "disk_size_gb", "disk_format", "iso_path"}.
+    disk_dir is the folder where the VM disk file will be created.
+
+    Returns {"success": True/False, "errors": [list of messages]}.
+    """
+    if not isinstance(config, dict):
+        return {"success": False, "errors": ["VM settings must be a dictionary."]}
+
+    required = ["name", "ram_mb", "cpus", "disk_size_gb", "disk_format", "iso_path"]
+    missing = [key for key in required if key not in config]
+    if missing:
+        return {"success": False,
+                "errors": [f"Missing setting: {key}" for key in missing]}
+
+    errors = []
+    for problem in (validate_vm_name(config["name"]),
+                    validate_disk_format(config["disk_format"])):
+        if problem:
+            errors.append(problem)
+
+    disk_name = f"{str(config['name']).strip()}.{str(config['disk_format']).strip().lower()}"
+    disk_path = os.path.join(disk_dir, disk_name)
+
+    result = validate_vm_settings(
+        config["iso_path"], config["ram_mb"], config["cpus"],
+        config["disk_size_gb"], disk_path)
+    errors.extend(result["errors"])
+
+    return {"success": len(errors) == 0, "errors": errors}

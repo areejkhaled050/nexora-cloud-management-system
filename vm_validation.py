@@ -85,3 +85,26 @@ def validate_vm_settings(iso_path, ram_mb, cpus, disk_gb, disk_path):
     ]
     errors = [message for message in results if message]
     return {"success": len(errors) == 0, "errors": errors}
+
+
+ALLOWED_DISK_FORMATS = ("qcow2", "raw")
+
+
+def validate_vm_name(name):
+    """Check the VM name. Returns an error message, or None if OK."""
+    name = str(name).strip()
+    if not name:
+        return "VM name cannot be empty."
+    if len(name) > 50:
+        return "VM name must be 50 characters or fewer."
+    for ch in name:
+        if not ((ch.isascii() and ch.isalnum()) or ch in "-_"):
+            return "VM name can only contain letters, numbers, - and _."
+    return None
+
+
+def validate_disk_format(disk_format):
+    """Check the disk format. Returns an error message, or None if OK."""
+    if str(disk_format).strip().lower() not in ALLOWED_DISK_FORMATS:
+        return "Disk format must be one of: qcow2, raw."
+    return None
