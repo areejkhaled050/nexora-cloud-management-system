@@ -87,3 +87,32 @@ def pull_image(image_name):
         return {"success": False, "error": result.stderr.strip()}
 
     return {"success": True, "message": f"Image '{image_name}' pulled successfully."}
+
+
+def _count_docker_ids(command):
+    """Run a Docker command that prints one ID per line, and count the unique IDs."""
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, timeout=30
+        )
+    except FileNotFoundError:
+        return {"success": False, "error": "Docker is not installed."}
+    except subprocess.TimeoutExpired:
+        return {"success": False, "error": "Docker did not respond in time."}
+
+    if result.returncode != 0:
+        return {"success": False,
+                "error": result.stderr.strip() or "Docker is not running."}
+
+    ids = {line.strip() for line in result.stdout.splitlines() if line.strip()}
+    return {"success": True, "count": len(ids)}
+
+
+def count_local_images():
+    """Count the Docker images stored on this machine."""
+    return _count_docker_ids(["docker", "images", "-q"])
+
+
+def count_running_containers():
+    """Count the Docker containers that are running right now."""
+    return _count_docker_ids(["docker", "ps", "-q"])
