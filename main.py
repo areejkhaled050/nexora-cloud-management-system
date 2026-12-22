@@ -26,6 +26,8 @@ class App(ctk.CTk):
 
     def __init__(self):
         super().__init__(fg_color=theme.BG)
+        self.withdraw()  # build off screen so nothing flickers
+        self.current = None
         self.title("Nexora Cloud Management System")
         self.geometry("1100x680")
         self.minsize(900, 560)
@@ -36,6 +38,8 @@ class App(ctk.CTk):
         self._build_sidebar()
         self._build_pages()
         self.show_page("Overview")
+        self.update_idletasks()
+        self.after(50, self.deiconify)
 
     def _build_sidebar(self):
         sidebar = ctk.CTkFrame(self, fg_color=theme.PANEL, corner_radius=0, width=220)
@@ -71,7 +75,11 @@ class App(ctk.CTk):
 
     def show_page(self, name):
         """Bring a page to the front and highlight its sidebar button."""
+        if name == self.current:
+            return
+        self.current = name
         self.pages[name].tkraise()
+        getattr(self.pages[name], "on_show", lambda: None)()
         for button_name, button in self.nav_buttons.items():
             if button_name == name:
                 button.configure(fg_color=theme.PURPLE, text_color=theme.BG,
