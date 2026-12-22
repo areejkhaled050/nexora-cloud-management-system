@@ -9,7 +9,13 @@ import tkinter
 import customtkinter as ctk
 
 import theme
-from docker_manager import pull_image, search_dockerhub
+from docker_manager import (
+    count_local_images,
+    count_running_containers,
+    pull_image,
+    search_dockerhub,
+)
+from vm_manager import count_vms
 
 
 class OverviewPage(ctk.CTkFrame):
@@ -17,11 +23,84 @@ class OverviewPage(ctk.CTkFrame):
 
     def __init__(self, master):
         super().__init__(master, fg_color=theme.BG)
-        ctk.CTkLabel(self, text="Overview", text_color=theme.CYAN,
-                     font=theme.title_font()).pack(anchor="w", padx=30, pady=(30, 6))
-        ctk.CTkLabel(self, text="Owner: Person 4 (coming soon)", text_color=theme.MUTED,
-                     font=theme.body_font()).pack(anchor="w", padx=30)
+        self._loading = False
 
+        ctk.CTkLabel(self, text="Overview", text_color=theme.CYAN,
+                     font=theme.title_font()).pack(anchor="w", padx=30, pady=(30, 2))
+        ctk.CTkLabel(self, text="A quick look at your virtual machines and Docker.",
+                     text_color=theme.MUTED, font=theme.body_font()
+                     ).pack(anchor="w", padx=30, pady=(0, 14))
+
+        # Three summary cards side by side
+        cards = ctk.CTkFrame(self, fg_color="transparent")
+        cards.pack(fill="x", padx=30)
+        for column in range(3):
+            cards.grid_columnconfigure(column, weight=1, uniform="cards")
+
+        self.vm_value = self._make_card(
+            cards, 0, "Virtual Machines", "VM disks created", theme.CYAN)
+        self.image_value = self._make_card(
+            cards, 1, "Docker Images", "stored on this machine", theme.PURPLE)
+        self.container_value = self._make_card(
+            cards, 2, "Running Containers", "running right now", theme.SUCCESS)
+
+        # Refresh button and status line
+        bar = ctk.CTkFrame(self, fg_color="transparent")
+        bar.pack(fill="x", padx=30, pady=(18, 0))
+        self.refresh_button = ctk.CTkButton(
+            bar, text="Refresh", width=110, height=36, command=self.refresh,
+            fg_color=theme.PURPLE, hover_color=theme.PURPLE_HOVER,
+            text_color=theme.BG, font=theme.body_font())
+        self.refresh_button.pack(side="left")
+        self.status = ctk.CTkLabel(bar, text="", text_color=theme.MUTED,
+                                   font=theme.body_font(), anchor="w")
+        self.status.pack(side="left", padx=14)
+
+        # Load the numbers once the window is running
+        self.after(300, self.refresh)
+
+    def _make_card(self, parent, column, title, subtitle, color):
+        """Build one summary card and return the label that holds its number."""
+        card = ctk.CTkFrame(parent, fg_color=theme.PANEL, border_color=theme.LINE,
+                            border_width=1, corner_radius=10)
+        card.grid(row=0, column=column, sticky="nsew", padx=6)
+        ctk.CTkLabel(card, text=title, text_color=theme.MUTED,
+                     font=theme.heading_font()).pack(anchor="w", padx=18, pady=(16, 0))
+        value = ctk.CTkLabel(card, text="...", text_color=color,
+                             font=ctk.CTkFont(size=44, weight="bold"))
+        value.pack(anchor="w", padx=18)
+        ctk.CTkLabel(card, text=subtitle, text_color=theme.MUTED,
+                     font=theme.body_font()).pack(anchor="w", padx=18, pady=(0, 16))
+        return value
+
+    def refresh(self):
+        """Count everything in the background, then update the cards."""
+        if self._loading:
+            return
+        self._loading = True
+        self.refresh_button.configure(state="disabled")
+        self.status.configure(text="Updating...", text_color=theme.MUTED)
+
+        def task():
+            results = (count_vms(), count_local_images(), count_running_containers())
+            self.after(0, lambda: self._show(results))
+        threading.Thread(target=task, daemon=True).start()
+
+    def _show(self, results):
+        self._loading = False
+        self.refresh_button.configure(state="normal")
+        labels = (self.vm_value, self.image_value, self.container_value)
+        errors = []
+        for label, result in zip(labels, results):
+            if result["success"]:
+                label.configure(text=str(result["count"]))
+            else:
+                label.configure(text="-")
+                errors.append(result["error"])
+        if errors:
+            self.status.configure(text=errors[0], text_color=theme.ERROR)
+        else:
+            self.status.configure(text="Up to date.", text_color=theme.SUCCESS)
 
 class DockerHubPage(ctk.CTkFrame):
     """Search DockerHub and pull images."""

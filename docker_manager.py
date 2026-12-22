@@ -40,7 +40,7 @@ def search_dockerhub(query, limit=10):
 
     try:
         result = subprocess.run(
-            command, capture_output=True, text=True, timeout=30
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
         )
     except FileNotFoundError:
         return {"success": False, "error": "Docker is not installed."}
@@ -76,7 +76,7 @@ def pull_image(image_name):
 
     try:
         result = subprocess.run(
-            command, capture_output=True, text=True, timeout=300
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300
         )
     except FileNotFoundError:
         return {"success": False, "error": "Docker is not installed."}
@@ -93,7 +93,7 @@ def _count_docker_ids(command):
     """Run a Docker command that prints one ID per line, and count the unique IDs."""
     try:
         result = subprocess.run(
-            command, capture_output=True, text=True, timeout=30
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
         )
     except FileNotFoundError:
         return {"success": False, "error": "Docker is not installed."}
@@ -116,3 +116,5 @@ def count_local_images():
 def count_running_containers():
     """Count the Docker containers that are running right now."""
     return _count_docker_ids(["docker", "ps", "-q"])
+
+

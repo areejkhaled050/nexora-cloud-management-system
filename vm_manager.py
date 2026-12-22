@@ -128,3 +128,18 @@ def validate_vm_config(config, disk_dir="."):
     errors.extend(result["errors"])
 
     return {"success": len(errors) == 0, "errors": errors}
+
+VM_DISK_DIR = "vms"                    # folder where VM disk files are saved
+VM_DISK_EXTENSIONS = (".qcow2", ".raw")
+
+
+def count_vms(vm_dir=VM_DISK_DIR):
+    """Count the VMs by counting the disk files in the VM folder."""
+    if not os.path.isdir(vm_dir):
+        return {"success": True, "count": 0}
+    try:
+        names = os.listdir(vm_dir)
+    except OSError as error:
+        return {"success": False, "error": f"Cannot read the VM folder: {error}"}
+    count = sum(1 for name in names if name.lower().endswith(VM_DISK_EXTENSIONS))
+    return {"success": True, "count": count}
