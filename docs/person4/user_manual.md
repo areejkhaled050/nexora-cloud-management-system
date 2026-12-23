@@ -1,4 +1,4 @@
-﻿# Person 4 – User Manual
+# Person 4 – User Manual
 
 ## Scope (Marwa / Person 4)
 This manual covers the features I am responsible for:

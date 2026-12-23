@@ -1,4 +1,4 @@
-﻿# Person 4 (Marwa) – Project Report
+# Person 4 (Marwa) – Project Report
 
 ## 1. Scope
 

@@ -1,4 +1,4 @@
-﻿# Person 4 (Marwa) – Test Results
+# Person 4 (Marwa) – Test Results
 
 ## Summary
 

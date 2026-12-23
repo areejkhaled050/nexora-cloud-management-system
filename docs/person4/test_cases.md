@@ -1,4 +1,4 @@
-﻿# Person 4 (Marwa) – Test Cases
+# Person 4 (Marwa) – Test Cases
 
 **Components tested (Person 4 scope):**
 - `vm_validation.py` (whole file): `validate_vm_name`, `validate_disk_format`, `validate_ram`, `validate_cpus`, `validate_disk_size`, `validate_iso`, `validate_disk_location`, `validate_vm_settings`

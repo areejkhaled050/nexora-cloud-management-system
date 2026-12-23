@@ -321,6 +321,8 @@ def validate_vm_config(config, disk_dir="."):
 
     Returns {"success": True/False, "errors": [list of messages]}.
     """
+    from vm_validation import validate_disk_format, validate_vm_name, validate_vm_settings
+
     if not isinstance(config, dict):
         return {"success": False, "errors": ["VM settings must be a dictionary."]}
 
