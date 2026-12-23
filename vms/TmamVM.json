@@ -1,0 +1,8 @@
+{
+  "name": "TmamVM",
+  "ram_mb": 512,
+  "cpus": 1,
+  "disk_size_gb": 2,
+  "disk_format": "qcow2",
+  "iso_path": "D:\\ubuntu-24.04.4-desktop-amd64.iso"
+}

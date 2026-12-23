@@ -20,7 +20,7 @@ COLUMNS = (("CONTAINER ID", 115, 1), ("NAME", 150, 2), ("IMAGE", 125, 2),
  
 def columns(frame):
     for i, (_, width, weight) in enumerate(COLUMNS):
-        frame.grid_columnconfigure(i, minsize=width, weight=weight)
+        frame.grid_columnconfigure(i, minsize=width, weight=width, uniform="col")
  
  
 def label(parent, text, color=theme.TEXT, font=None, **kwargs):
@@ -43,7 +43,7 @@ class ContainersPage(ctk.CTkFrame):
         self._has_loaded_once = False
         pad = theme.PAGE_PAD
  
-        label(self, "Containers", theme.CYAN, theme.display_font()).pack(
+        label(self, "Containers", theme.TEXT, theme.display_font()).pack(
             anchor="w", padx=pad, pady=(20, 0))
         self.status = label(self, "", theme.MUTED)
         self.status.pack(fill="x", padx=pad)
@@ -63,7 +63,7 @@ class ContainersPage(ctk.CTkFrame):
                   fg_color=theme.PANEL_2, corner_radius=12).pack(
                       side="left", padx=16, pady=10)
             text = ctk.CTkFrame(box, fg_color="transparent")
-            text.pack(side="left")
+            text.pack(side="left", pady=8)
             label(text, title).pack(anchor="w")
             value = label(text, "-", color, theme.title_font())
             value.pack(anchor="w")

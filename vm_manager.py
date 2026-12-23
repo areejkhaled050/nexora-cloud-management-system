@@ -254,6 +254,15 @@ def create_disk(config, folder=VM_FOLDER):
     if not all(c.isalnum() or c in "-_." for c in name):
         return False, "VM name may only contain letters, digits, '-', '_' and '.'."
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+VM_FOLDER = os.path.join(BASE_DIR, "vms")
+
+def create_disk(config, folder=VM_FOLDER):
+    #Create the VM's virtual disk. Returns (True, path) or (False, error)
+    name = config["name"]
+    if not all(c.isalnum() or c in "-_." for c in name):
+        return False, "VM name may only contain letters, digits, '-', '_' and '.'."
+
     path = os.path.join(folder, f"{name}.{config['disk_format']}")
     if os.path.exists(path):
         return False, f"Disk already exists: {path}"
@@ -319,6 +328,8 @@ def validate_vm_config(config, disk_dir="."):
 
     Returns {"success": True/False, "errors": [list of messages]}.
     """
+    from vm_validation import validate_disk_format, validate_vm_name, validate_vm_settings
+
     if not isinstance(config, dict):
         return {"success": False, "errors": ["VM settings must be a dictionary."]}
 
@@ -344,7 +355,7 @@ def validate_vm_config(config, disk_dir="."):
 
     return {"success": len(errors) == 0, "errors": errors}
 
-VM_DISK_DIR = "vms"                    # folder where VM disk files are saved
+VM_DISK_DIR = VM_FOLDER                 # folder where VM disk files are saved
 VM_DISK_EXTENSIONS = (".qcow2", ".raw")
 
 

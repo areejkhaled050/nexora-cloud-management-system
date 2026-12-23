@@ -15,6 +15,7 @@ import customtkinter as ctk
 
 import theme
 import vm_manager
+import vm_validation
 import os
 import threading
 
@@ -65,6 +66,7 @@ class VMsPage(ctk.CTkFrame):
             fg_color=theme.PURPLE, hover_color=theme.PURPLE_HOVER, text_color=theme.BG,
             command=self._on_create)
         self.create_button.grid(row=6, column=1, sticky="w", pady=(4, 8))
+        # extra space above the first row
         for widget in form.grid_slaves(row=0):
             widget.grid_configure(pady=(16, 2))
 
@@ -74,9 +76,10 @@ class VMsPage(ctk.CTkFrame):
         self.rows = ctk.CTkScrollableFrame(self, height=140, fg_color=theme.PANEL,
                                            border_color=theme.LINE, border_width=1)
         self.rows.pack(fill="x", padx=30, pady=(2, 6))
-        self.rows._scrollbar.configure(height=0)
+        self.rows._scrollbar.configure(height=0)  # lets the box shrink
         self.rows.grid_columnconfigure(0, weight=1)
         self._items = {}  # name -> (row, label, open button, delete button)
+        self._shown = None  # what the list shows now
         self.after(100, self._watch)
 
     def _watch(self):
@@ -90,6 +93,12 @@ class VMsPage(ctk.CTkFrame):
 
     def _update_table(self):
         vms = vm_manager.list_vms()
+        # Touch the widgets only if something visible or clickable changed
+        # (used_mb is left out: it grows while a VM runs and is not shown)
+        state = [{k: v for k, v in vm.items() if k != "used_mb"} for vm in vms]
+        if state == self._shown:
+            return
+        self._shown = state
         for name in set(self._items) - {vm["name"] for vm in vms}:
             self._items.pop(name)[0].destroy()
         for index, vm in enumerate(vms):
@@ -103,7 +112,8 @@ class VMsPage(ctk.CTkFrame):
                 start.pack(side="right")
                 self._items[vm["name"]] = (row, label, start, delete)
             row, label, start, delete = self._items[vm["name"]]
-            row.grid(row=index, column=0, sticky="ew", pady=2)
+            if row.grid_info().get("row") != index:
+                row.grid(row=index, column=0, sticky="ew", pady=2)
             text = (f"{vm['name']}   •   {vm['ram_mb']} MB, {vm['cpus']} CPU, "
                     f"{vm['disk_format']}   •   {'Running' if vm['running'] else 'Stopped'}")
             if label.cget("text") != text:
@@ -184,6 +194,14 @@ class VMsPage(ctk.CTkFrame):
         if not ok:
             self._show(f"Error: {result}", "error")
             return
+
+        for error in (vm_validation.validate_vm_name(result["name"]),
+                      vm_validation.validate_ram(result["ram_mb"]),
+                      vm_validation.validate_cpus(result["cpus"]),
+                      vm_validation.validate_disk_size(result["disk_size_gb"])):
+            if error:
+                self._show(f"Error: {error}", "error")
+                return
 
         config = result
         config["iso_path"] = os.path.abspath(config["iso_path"])

@@ -128,7 +128,7 @@ class OverviewPage(ctk.CTkFrame):
 
     def text(self, c, x, y, text, anchor="w", color=theme.MUTED, size=9):
         c.create_text(x, y, text=text, anchor=anchor, fill=color,
-                      font=("TkDefaultFont", size))
+                      font=("Lato", size))
 
     def draw_donut(self, c, w, h):
         total = len(self.data["containers"])
