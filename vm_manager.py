@@ -246,6 +246,13 @@ def create_vm_from_config(path, validate=None, build=None):
 # ============================================================
 # Person 3: Build and run qemu-img and qemu-system-x86_64 commands
 # ============================================================
+VM_FOLDER = "vms"
+
+def create_disk(config, folder=VM_FOLDER):
+    #Create the VM's virtual disk. Returns (True, path) or (False, error)
+    name = config["name"]
+    if not all(c.isalnum() or c in "-_." for c in name):
+        return False, "VM name may only contain letters, digits, '-', '_' and '.'."
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 VM_FOLDER = os.path.join(BASE_DIR, "vms")
