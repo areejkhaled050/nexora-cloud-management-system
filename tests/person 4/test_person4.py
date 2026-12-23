@@ -36,17 +36,19 @@ class ValidationRulesTests(unittest.TestCase):
         self.assertEqual(vv.validate_disk_format("vmdk"), "Disk format must be one of: qcow2, raw.")
 
     def test_validate_ram_cpu_disk_limits(self):
-        self.assertIsNone(vv.validate_ram(512))
-        self.assertIn("between 512 and 16384", vv.validate_ram(256))
+        # Upper limits are read from this machine (free RAM, CPU count, free disk).
+        self.assertIn("at least 512 MB", vv.validate_ram(256))
         self.assertEqual(vv.validate_ram("abc"), "RAM must be a whole number (in MB).")
+        self.assertIn("free now", vv.validate_ram(vv.free_ram_mb() + 1))
 
-        self.assertIsNone(vv.validate_cpus(2))
-        self.assertIn("between 1 and 16", vv.validate_cpus(0))
+        self.assertIsNone(vv.validate_cpus(1))
+        self.assertIn("between 1 and", vv.validate_cpus(0))
         self.assertEqual(vv.validate_cpus("x"), "CPU count must be a whole number.")
+        self.assertIn("between 1 and", vv.validate_cpus((os.cpu_count() or 1) + 1))
 
-        self.assertIsNone(vv.validate_disk_size(20))
-        self.assertIn("between 1 and 500", vv.validate_disk_size(0))
+        self.assertIn("at least 1 GB", vv.validate_disk_size(0))
         self.assertEqual(vv.validate_disk_size("x"), "Disk size must be a whole number (in GB).")
+        self.assertIn("free now", vv.validate_disk_size(10 ** 6))
 
     def test_validate_iso(self):
         with tempfile.TemporaryDirectory() as td:
@@ -92,7 +94,9 @@ class VmManagerPerson4Tests(unittest.TestCase):
                 "disk_format": "qcow2",
                 "iso_path": iso,
             }
-            result = vm_manager.validate_vm_config(config, disk_dir=td)
+            # Free RAM varies between machines, so fix it for a deterministic test.
+            with mock.patch("vm_validation.free_ram_mb", return_value=8192):
+                result = vm_manager.validate_vm_config(config, disk_dir=td)
             self.assertTrue(result["success"], result)
             self.assertEqual(result["errors"], [])
 
@@ -110,7 +114,7 @@ class VmManagerPerson4Tests(unittest.TestCase):
         joined = "\n".join(result["errors"])
         self.assertIn("VM name", joined)
         self.assertIn("Disk format", joined)
-        self.assertIn("RAM must be between", joined)
+        self.assertIn("RAM must be at least", joined)
 
     def test_count_vms(self):
         with tempfile.TemporaryDirectory() as td:

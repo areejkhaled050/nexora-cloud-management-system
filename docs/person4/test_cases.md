@@ -26,9 +26,9 @@
 | V04 | `validate_vm_name` bad chars | `"bad name!"` | `"VM name can only contain letters, numbers, - and _."` |
 | V05 | `validate_disk_format` valid | `"qcow2"`, `" RAW "` | `None` |
 | V06 | `validate_disk_format` invalid | `"vmdk"` | `"Disk format must be one of: qcow2, raw."` |
-| V07 | `validate_ram` valid/invalid | `512`, `256`, `"abc"` | valid returns `None`; invalid returns range/type error |
-| V08 | `validate_cpus` valid/invalid | `2`, `0`, `"x"` | valid returns `None`; invalid returns range/type error |
-| V09 | `validate_disk_size` valid/invalid | `20`, `0`, `"x"` | valid returns `None`; invalid returns range/type error |
+| V07 | `validate_ram` valid/invalid | `256`, `"abc"`, free RAM + 1 | low value returns "at least 512 MB"; text returns type error; value above free RAM returns "free now" error |
+| V08 | `validate_cpus` valid/invalid | `1`, `0`, `"x"`, CPU count + 1 | valid returns `None`; invalid returns "between 1 and ..." / type error |
+| V09 | `validate_disk_size` valid/invalid | `0`, `"x"`, very large size | low value returns "at least 1 GB"; text returns type error; too large returns "free now" error |
 | V10 | `validate_iso` valid | existing temp `.iso` file | `None` |
 | V11 | `validate_iso` empty | `""` | `"ISO path cannot be empty."` |
 | V12 | `validate_iso` wrong extension | existing `.txt` | `"The file must end with .iso."` |
@@ -73,12 +73,11 @@
 
 | ID | Steps | Expected result | Screenshot to capture |
 |---|---|---|---|
-| G01 | Open app → DockerHub page. Type `alpine` → click Search / press Enter. | Status shows searching then results list appears (names, descriptions, stars, Pull buttons). | `docs/person4/screenshots/01_dockerhub_search.png` |
-| G02 | From search results click **Pull** on a small image (e.g. `alpine`). Wait. | Button becomes “Pulling...”, status shows pulling message, then green success message; button returns to normal. | `docs/person4/screenshots/02_dockerhub_pull.png` |
-| G03 | Trigger an error (empty search, or stop Docker Desktop then search). | Red error status message is shown; app does not crash. | `docs/person4/screenshots/03_dockerhub_error.png` |
-| G04 | Open **Overview** page (default page). | Cards/charts show VM/image/container/disk summary; no crash. | `docs/person4/screenshots/04_overview_page.png` |
-| G05 | (Optional) Wait ~5 seconds on Overview or refresh action. | Values update / “Live: updates every 5 seconds” visible. | `docs/person4/screenshots/05_overview_refresh.png` (optional) |
-| G06 | Run Person 4 automated tests in terminal. | `Ran 16 tests ... OK`. | `docs/person4/screenshots/06_person4_tests.png` (optional but recommended) |
+| G01 | Open app → DockerHub page. Type `alpine` → click Search / press Enter. | Status shows searching then results list appears (names, descriptions, stars, Pull buttons). | [`01_dockerhub_search.png`](01_dockerhub_search.png) |
+| G02 | From search results click **Pull** on a small image (e.g. `alpine`). Wait. | Button becomes “Pulling...”, status shows pulling message, then green success message; button returns to normal. | [`02_dockerhub_pull.png`](02_dockerhub_pull.png) |
+| G03 | Trigger an error (empty search, or stop Docker Desktop then search). | Red error status message is shown; app does not crash. | [`03_dockerhub_error.png`](03_dockerhub_error.png) |
+| G04 | Open **Overview** page (default page). | Cards/charts show VM/image/container/disk summary; no crash. | [`04_overview_page.png`](04_overview_page.png) |
+| G06 | Run Person 4 automated tests in terminal. | `Ran 16 tests ... OK`. | [`05_person4_tests.png`](05_person4_tests.png) |
 
 ## 5. Manual validation smoke test (optional terminal evidence)
 

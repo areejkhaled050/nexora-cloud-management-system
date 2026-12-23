@@ -22,7 +22,7 @@ This module centralizes validation so GUI/VM creation can show clear errors befo
 
 Implemented checks:
 - **ISO checks** (`validate_iso`): path not empty, ends with `.iso`, file exists, file is readable.
-- **Resource limits**: RAM 512–16384 MB (`validate_ram`), CPUs 1–16 (`validate_cpus`), disk 1–500 GB (`validate_disk_size`).
+- **Resource limits (dynamic, read from this machine)**: RAM at least 512 MB and at most free RAM (`free_ram_mb()`, `validate_ram`), CPUs 1 to `os.cpu_count()` (`validate_cpus`), disk at least 1 GB and at most free disk space in the target folder (`validate_disk_size`).
 - **Permissions/location** (`validate_disk_location`): disk folder must exist and be writable.
 - **Name/format checks**: `validate_vm_name` (non-empty, <= 50 chars, safe chars only), `validate_disk_format` (`qcow2` or `raw`).
 - **Aggregate check** (`validate_vm_settings`): collects all errors and returns `{"success": bool, "errors": [...]}`.
@@ -91,7 +91,7 @@ This is the Overview page the app currently loads. It shows:
 
 Automated unit tests were added in `tests/person 4/test_person4.py` and all passed (16/16).
 
-Manual GUI screenshots are still required (see `docs/person4/test_cases.md` and `docs/person4/test_results.md`).
+Manual GUI screenshots are uploaded in `docs/person4/` (see `docs/person4/test_cases.md` and `docs/person4/test_results.md`).
 
 ## 5. Issues found / notes
 

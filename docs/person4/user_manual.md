@@ -66,10 +66,10 @@ python main.py
 | Pull timed out. Check your internet. | Image download took too long. | Check internet; try a smaller image. |
 | Please wait: another pull is still running. | A pull is already in progress. | Wait for the current pull to finish. |
 
-Screenshot placeholders (add your own):
-- `docs/person4/screenshots/01_dockerhub_search.png`
-- `docs/person4/screenshots/02_dockerhub_pull.png`
-- `docs/person4/screenshots/03_dockerhub_error.png`
+Screenshots:
+- [`01_dockerhub_search.png`](01_dockerhub_search.png)
+- [`02_dockerhub_pull.png`](02_dockerhub_pull.png)
+- [`03_dockerhub_error.png`](03_dockerhub_error.png)
 
 ---
 
@@ -101,9 +101,8 @@ Screenshot placeholders (add your own):
 - Data collection runs in a background thread.
 - The page keeps a small history (`self.history`) for the “Running over time” chart.
 
-Screenshot placeholders:
-- `docs/person4/screenshots/04_overview_page.png`
-- `docs/person4/screenshots/05_overview_refresh.png` (optional)
+Screenshot:
+- [`04_overview_page.png`](04_overview_page.png)
 
 ---
 
@@ -117,9 +116,9 @@ These functions are used to check VM settings before creating a VM.
 | Field | Rule |
 |---|---|
 | VM name | not empty, max 50 chars, only letters/numbers/`-`/`_` |
-| RAM | whole number, 512–16384 MB |
-| CPUs | whole number, 1–16 |
-| Disk size | whole number, 1–500 GB |
+| RAM | whole number, at least 512 MB and at most the free RAM on this machine |
+| CPUs | whole number, at least 1 and at most `os.cpu_count()` |
+| Disk size | whole number, at least 1 GB and at most the free disk space in the VM folder |
 | ISO path | not empty, ends with `.iso`, file exists, readable |
 | Disk format | `qcow2` or `raw` |
 | Disk location | folder exists and is writable |
