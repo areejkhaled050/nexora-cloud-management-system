@@ -15,27 +15,9 @@ import customtkinter as ctk
 
 import theme
 import vm_manager
-import ctypes
+import vm_validation
 import os
-import shutil
 import threading
-
-
-def free_ram_mb():
-    """RAM that is free right now, in MB (total RAM where "free" is not available)."""
-    if os.name == "nt":
-        class MemoryStatus(ctypes.Structure):
-            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
-                (field, ctypes.c_ulonglong) for field in (
-                    "total", "available", "page_total", "page_available",
-                    "virtual_total", "virtual_available", "extended")]
-
-        status = MemoryStatus()
-        status.length = ctypes.sizeof(status)
-        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
-        return status.available // 1024 ** 2
-    name = "SC_AVPHYS_PAGES" if "SC_AVPHYS_PAGES" in os.sysconf_names else "SC_PHYS_PAGES"
-    return os.sysconf(name) * os.sysconf("SC_PAGE_SIZE") // 1024 ** 2
 
 
 class VMsPage(ctk.CTkFrame):
@@ -213,13 +195,12 @@ class VMsPage(ctk.CTkFrame):
             self._show(f"Error: {result}", "error")
             return
 
-        limits = (("ram_mb", "RAM (MB)", 128, free_ram_mb()),
-                  ("cpus", "CPUs", 1, os.cpu_count() or 1),
-                  ("disk_size_gb", "Disk size (GB)", 1,
-                   shutil.disk_usage(".").free // 1024 ** 3))
-        for key, label, low, high in limits:
-            if not low <= result[key] <= high:
-                self._show(f"Error: {label} must be between {low} and {high}.", "error")
+        for error in (vm_validation.validate_vm_name(result["name"]),
+                      vm_validation.validate_ram(result["ram_mb"]),
+                      vm_validation.validate_cpus(result["cpus"]),
+                      vm_validation.validate_disk_size(result["disk_size_gb"])):
+            if error:
+                self._show(f"Error: {error}", "error")
                 return
 
         config = result

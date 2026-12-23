@@ -1,12 +1,28 @@
+import ctypes
 import os
+import shutil
 
-# Limits live here, so they can be changed in one place.
+# Limits live here. The maximums are read from this computer when checking.
 MIN_RAM_MB = 512
-MAX_RAM_MB = 16384
 MIN_CPUS = 1
-MAX_CPUS = 16
 MIN_DISK_GB = 1
-MAX_DISK_GB = 500
+
+
+def free_ram_mb():
+    """RAM that is free right now, in MB (total RAM where "free" is not available)."""
+    if os.name == "nt":
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (field, ctypes.c_ulonglong) for field in (
+                    "total", "available", "page_total", "page_available",
+                    "virtual_total", "virtual_available", "extended")]
+
+        status = MemoryStatus()
+        status.length = ctypes.sizeof(status)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+        return status.available // 1024 ** 2
+    name = "SC_AVPHYS_PAGES" if "SC_AVPHYS_PAGES" in os.sysconf_names else "SC_PHYS_PAGES"
+    return os.sysconf(name) * os.sysconf("SC_PAGE_SIZE") // 1024 ** 2
 
 
 def _to_int(value):
@@ -36,8 +52,9 @@ def validate_ram(ram_mb):
     ram = _to_int(ram_mb)
     if ram is None:
         return "RAM must be a whole number (in MB)."
-    if ram < MIN_RAM_MB or ram > MAX_RAM_MB:
-        return f"RAM must be between {MIN_RAM_MB} and {MAX_RAM_MB} MB."
+    high = free_ram_mb()
+    if ram < MIN_RAM_MB or ram > high:
+        return f"RAM must be at least {MIN_RAM_MB} MB and at most {high} MB (free now)."
     return None
 
 
@@ -46,18 +63,21 @@ def validate_cpus(cpus):
     count = _to_int(cpus)
     if count is None:
         return "CPU count must be a whole number."
-    if count < MIN_CPUS or count > MAX_CPUS:
-        return f"CPU count must be between {MIN_CPUS} and {MAX_CPUS}."
+    high = os.cpu_count() or 1
+    if count < MIN_CPUS or count > high:
+        return f"CPU count must be between {MIN_CPUS} and {high}."
     return None
 
 
-def validate_disk_size(disk_gb):
+def validate_disk_size(disk_gb, folder="."):
     """Check the disk size (in GB). Returns an error message, or None."""
     size = _to_int(disk_gb)
     if size is None:
         return "Disk size must be a whole number (in GB)."
-    if size < MIN_DISK_GB or size > MAX_DISK_GB:
-        return f"Disk size must be between {MIN_DISK_GB} and {MAX_DISK_GB} GB."
+    folder = folder if os.path.isdir(folder) else "."
+    high = shutil.disk_usage(folder).free // 1024 ** 3
+    if size < MIN_DISK_GB or size > high:
+        return f"Disk size must be at least {MIN_DISK_GB} GB and at most {high} GB (free now)."
     return None
 
 
@@ -80,7 +100,7 @@ def validate_vm_settings(iso_path, ram_mb, cpus, disk_gb, disk_path):
         validate_iso(iso_path),
         validate_ram(ram_mb),
         validate_cpus(cpus),
-        validate_disk_size(disk_gb),
+        validate_disk_size(disk_gb, os.path.dirname(os.path.abspath(disk_path))),
         validate_disk_location(disk_path),
     ]
     errors = [message for message in results if message]
