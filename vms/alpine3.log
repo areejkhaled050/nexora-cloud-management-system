@@ -1,0 +1,2 @@
+qemu: Gtk: gtk_distribute_natural_allocation: assertion 'extra_space >= 0' failed
+qemu: Gtk: gtk_distribute_natural_allocation: assertion 'extra_space >= 0' failed

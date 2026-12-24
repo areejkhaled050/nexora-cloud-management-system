@@ -5,7 +5,7 @@
 - **Python:** 3.12.3
 - **QEMU and Docker:** simulated (mocked) in these tests
 
-**Overall: 15/17 automated tests passed**
+**Overall: 19/21 automated tests passed**
 
 ## QEMU commands and VM actions (`test_qemu.py`)
 
@@ -33,3 +33,14 @@
 | C7. List all containers (GUI page) | FAIL |
 | C8. Stop from the GUI page | FAIL |
 | C9. Docker not installed | PASS |
+
+## Monitoring page (`test_monitor_page.py`)
+
+Run on 2026-12-24 on Linux with Python 3.12.3 and a virtual display. Docker and the system readings were faked.
+
+| Test | Result |
+|---|---|
+| N1. Read running container names | PASS |
+| N2. Chart label shows the reading | PASS |
+| N3. Alert once, then again after dropping below 85% | PASS |
+| N4. Stopped container alert | PASS |

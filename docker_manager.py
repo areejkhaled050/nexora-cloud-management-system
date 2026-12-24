@@ -368,14 +368,24 @@ def container_action(action, container_id):
 
 
 def run_container(image):
-    """Start a detached container from a local image."""
+    """Start a detached container using a locally available image only."""
     if not isinstance(image, str):
         raise ValueError("Please enter a valid image name.")
     image = image.strip()
     if not image or image.startswith("-") or any(ch.isspace() for ch in image):
         raise ValueError("Enter a valid image name, for example nginx:latest.")
-
-    return _run_docker(["run", "-d", image], timeout=120).strip()
+    # Check if the image exists locally
+    output = _run_docker(
+        ["images", "--format", "{{.Repository}}:{{.Tag}}"])
+    local_images = output.splitlines()
+    if image not in local_images:
+        raise DockerError(
+            f"Image '{image}' is not available locally. "
+            "Please use an image that already exists on your device.")
+    # Run container without pulling any image
+    return _run_docker(
+        ["run", "--pull=never", "-d", image],
+        timeout=120).strip()
 
 
 def container_logs(container_id, lines=80):

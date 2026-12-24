@@ -1,6 +1,6 @@
 # Person 3: Test Cases
 
-**Components tested:** QEMU disk and VM commands, container list and stop.
+**Components tested:** QEMU disk and VM commands, container list and stop, Monitoring page.
 
 Automated results are in [`test_results.md`](test_results.md).
 
@@ -31,6 +31,15 @@ Automated results are in [`test_results.md`](test_results.md).
 | C8 | Stop from the GUI page | Runs `docker stop -- <id>` |
 | C9 | Docker not installed | `DockerError` |
 
+## Monitoring page (`test_monitor_page.py`)
+
+| ID | Input | Expected result |
+|---|---|---|
+| N1 | Read running container names; Docker missing | Names returned; no result when Docker is missing |
+| N2 | CPU reading of 42% | Chart label shows `CPU   42%` |
+| N3 | CPU 95, 96, 87, 95, then 84, 90 | One alert while high; a second after dropping below 85% |
+| N4 | `web` leaves the running list, with one failed Docker check | Alert for `web` only |
+
 ## Manual tests (real QEMU and Docker)
 
 | ID | Steps | Expected result | Actual result | Pass/Fail | Screenshot |
@@ -41,3 +50,6 @@ Automated results are in [`test_results.md`](test_results.md).
 | M4 | Click **Delete** on a stopped VM | Removed after confirmation | | | `04_vm_delete.png` |
 | M5 | `docker run -d --name web nginx`, open **Containers** | `web` listed as Running | | | `05_containers_list.png` |
 | M6 | Click **■** on `web` | Status changes to Stopped | | | `06_container_stop.png` |
+| M7 | Open **Monitoring** and wait a few seconds | Four charts update every second | | | `07_monitor_charts.png` |
+| M8 | Raise CPU use to 90% or more | Pop-up and entry in **Alerts** | | | `08_monitor_cpu_alert.png` |
+| M9 | With `web` running, run `docker stop web` | Alert `Container stopped: web` | | | `09_monitor_container_alert.png` |
