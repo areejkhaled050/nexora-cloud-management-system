@@ -123,8 +123,13 @@ def build_image(folder, tag):
         return False, "Image tag must not be empty."
 
     try:
-        process = subprocess.run(["docker", "build", "-t", tag.strip(), folder],
-                                 capture_output=True, text=True)
+        process = subprocess.run(
+                ["docker", "build", "-t", tag.strip(), folder],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace"
+        )
     except FileNotFoundError:
         return False, "Docker is not installed or not in PATH."
     except OSError as error:
@@ -201,12 +206,314 @@ def _dockerfile_text(base_image, run_commands, workdir, copy_files,
 # Person 2: List Images + Search Local Image
 # ============================================================
 
+class DockerError(RuntimeError):
+    """Docker is missing, not running, or the command failed.
+
+    The message is written for the user, so the GUI can show it as is.
+    """
+
+
+def list_images():
+    """Return all local Docker images as a list of dicts.
+
+    Each dict has the keys: repository, tag, id, size, created.
+    Raises DockerError if Docker cannot be used.
+    """
+    try:
+        result = subprocess.run(
+            ["docker", "image", "ls", "--format", "{{json .}}"],
+            capture_output=True, text=True, timeout=30,
+        )
+    except FileNotFoundError:
+        raise DockerError("Docker is not installed (the 'docker' command was not found).")
+    except subprocess.TimeoutExpired:
+        raise DockerError("Docker did not answer in time. Is the Docker service running?")
+    except OSError as e:
+        raise DockerError(f"Could not run Docker: {e}")
+
+    if result.returncode != 0:
+        error = result.stderr.strip()
+        lowered = error.lower()
+        if "permission denied" in lowered:
+            raise DockerError(
+                   "Permission denied while accessing Docker."
+                   "Check your Docker Desktop permissions."
+            )
+        if "cannot connect" in lowered or "daemon running" in lowered:
+            raise DockerError("Cannot connect to Docker. Make sure Docker Desktop is running.")
+        raise DockerError(error or "Docker command failed.")
+
+    images = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            raw = json.loads(line)
+        except json.JSONDecodeError:
+            raise DockerError("Could not read the image list returned by Docker.")
+        # Normalise Docker's field names to the lowercase keys the GUI uses
+        images.append({
+            "repository": raw.get("Repository", ""),
+            "tag": raw.get("Tag", ""),
+            "id": raw.get("ID", ""),
+            "size": raw.get("Size", ""),
+            "created": raw.get("CreatedSince", ""),
+        })
+    return images
+
+
+def search_local_image(query):
+    """Search the local images by name and/or tag (case-insensitive).
+
+    "nginx"        -> name OR tag contains "nginx"
+    "3.19"         -> name OR tag contains "3.19"  (finds alpine:3.19)
+    "nginx:latest" -> name contains "nginx" AND tag contains "latest"
+    ":3.19"        -> tag contains "3.19"
+
+    Returns a list of image dicts (same format as list_images), which is
+    empty when nothing matches. Raises ValueError for an empty query and
+    DockerError if Docker cannot be used.
+    """
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("Please type an image name or tag to search for.")
+
+    query = query.strip().lower()
+    images = list_images()
+
+    if ":" in query:
+        name_part, _, tag_part = query.partition(":")
+        name_part, tag_part = name_part.strip(), tag_part.strip()
+        return [
+            image for image in images
+            if name_part in image["repository"].lower()
+            and tag_part in image["tag"].lower()
+        ]
+
+    return [
+        image for image in images
+        if query in image["repository"].lower() or query in image["tag"].lower()
+    ]
+
 
 # ============================================================
 # Person 3: List Running Containers + Stop Container
 # ============================================================
 
+def _run_docker(args, merge=False, timeout=30):
+    """Run a Docker CLI command safely with a bounded timeout."""
+    try:
+        result = subprocess.run(
+            ["docker", *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except FileNotFoundError:
+        raise DockerError("Docker is not installed or is not available in PATH.")
+    except subprocess.TimeoutExpired:
+        raise DockerError("Docker is taking too long to respond. Check Docker Desktop.")
+    except OSError as error:
+        raise DockerError(f"Could not run Docker: {error}")
+
+    if result.returncode != 0:
+        error = (result.stderr or result.stdout).strip()
+        lowered = error.lower()
+        if "permission denied" in lowered:
+            raise DockerError("Permission denied while accessing Docker.")
+        if "cannot connect" in lowered or "daemon" in lowered and "not" in lowered:
+            raise DockerError("Cannot connect to Docker. Make sure Docker Desktop is running.")
+        raise DockerError(error or "Docker command failed.")
+
+    return result.stdout + (result.stderr if merge else "")
+
+
+def list_all_containers():
+    """Return running and stopped containers in a GUI-friendly format."""
+    output = _run_docker(["ps", "-a", "--format", "{{json .}}"])
+    containers = []
+
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        try:
+            raw = json.loads(line)
+        except json.JSONDecodeError:
+            raise DockerError("Could not read the container list returned by Docker.")
+
+        containers.append({
+            "id": raw.get("ID", ""),
+            "name": raw.get("Names", ""),
+            "image": raw.get("Image", ""),
+            "running": raw.get("State", "").lower() == "running",
+            "ports": raw.get("Ports", "") or "-",
+            "created": raw.get("RunningFor", ""),
+            "status": raw.get("Status", ""),
+        })
+
+    return containers
+
+
+def container_action(action, container_id):
+    """Start, stop, restart or remove a specific container."""
+    if action not in ("start", "stop", "restart", "rm"):
+        raise ValueError(f"Unknown action: {action}")
+
+    container_id = str(container_id).strip()
+    if not container_id or container_id.startswith("-"):
+        raise ValueError("Please select a valid container first.")
+
+    _run_docker([action, container_id], timeout=45)
+
+
+def run_container(image):
+    """Start a detached container from a local image."""
+    if not isinstance(image, str):
+        raise ValueError("Please enter a valid image name.")
+    image = image.strip()
+    if not image or image.startswith("-") or any(ch.isspace() for ch in image):
+        raise ValueError("Enter a valid image name, for example nginx:latest.")
+
+    return _run_docker(["run", "-d", image], timeout=120).strip()
+
+
+def container_logs(container_id, lines=80):
+    """Fetch a limited number of recent log lines for a container."""
+    container_id = str(container_id).strip()
+    if not container_id or container_id.startswith("-"):
+        raise ValueError("Please select a valid container first.")
+    try:
+        lines = max(1, min(int(lines), 500))
+    except (TypeError, ValueError):
+        raise ValueError("Log line count must be a number.")
+
+    return _run_docker(
+        ["logs", "--tail", str(lines), container_id],
+        merge=True,
+        timeout=15,
+    )
+
+
+def list_running_containers():
+    """Return running containers as dictionaries."""
+    output = _run_docker(["ps", "--format", "{{json .}}"])
+    containers = []
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        try:
+            raw = json.loads(line)
+        except json.JSONDecodeError:
+            raise DockerError("Could not read the container list returned by Docker.")
+        containers.append({
+            "id": raw.get("ID", ""),
+            "name": raw.get("Names", ""),
+            "image": raw.get("Image", ""),
+            "status": raw.get("Status", ""),
+            "ports": raw.get("Ports", "") or "-",
+        })
+    return containers
+
+
+def stop_container(container_id):
+    """Stop one container. Returns (True, message) or (False, error)."""
+    try:
+        container_action("stop", container_id)
+    except (DockerError, ValueError) as error:
+        return False, str(error)
+    return True, f"Stopped container {str(container_id).strip()}."
 
 # ============================================================
 # Person 4: Search DockerHub + Pull Image
 # ============================================================
+def search_dockerhub(query, limit=10):
+    """Search DockerHub and return a list of matching images."""
+    query = query.strip()
+    if not query:
+        return {"success": False, "error": "Search term cannot be empty."}
+
+    command = [
+        "docker", "search", query,
+        "--limit", str(limit),
+        "--format", "{{json .}}",
+    ]
+
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
+        )
+    except FileNotFoundError:
+        return {"success": False, "error": "Docker is not installed."}
+    except subprocess.TimeoutExpired:
+        return {"success": False, "error": "Search timed out. Check your internet."}
+
+    if result.returncode != 0:
+        return {"success": False, "error": result.stderr.strip()}
+
+    images = []
+    for line in result.stdout.splitlines():
+        if line.strip():
+            item = json.loads(line)
+            images.append({
+                "name": item["Name"],
+                "description": item["Description"],
+                "stars": item["StarCount"],
+                "official": item["IsOfficial"],
+            })
+
+    return {"success": True, "images": images}
+
+
+def pull_image(image_name):
+    """Download an image from DockerHub (like: docker pull alpine)."""
+    image_name = image_name.strip()
+    if not image_name:
+        return {"success": False, "error": "Image name cannot be empty."}
+    if " " in image_name or image_name.startswith("-"):
+        return {"success": False, "error": "Invalid image name."}
+
+    command = ["docker", "pull", image_name]
+
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300
+        )
+    except FileNotFoundError:
+        return {"success": False, "error": "Docker is not installed."}
+    except subprocess.TimeoutExpired:
+        return {"success": False, "error": "Pull timed out. Check your internet."}
+
+    if result.returncode != 0:
+        return {"success": False, "error": result.stderr.strip()}
+
+    return {"success": True, "message": f"Image '{image_name}' pulled successfully."}
+
+
+def _count_docker_ids(command):
+    """Run a Docker command that prints one ID per line, and count the unique IDs."""
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
+        )
+    except FileNotFoundError:
+        return {"success": False, "error": "Docker is not installed."}
+    except subprocess.TimeoutExpired:
+        return {"success": False, "error": "Docker did not respond in time."}
+
+    if result.returncode != 0:
+        return {"success": False,
+                "error": result.stderr.strip() or "Docker is not running."}
+
+    ids = {line.strip() for line in result.stdout.splitlines() if line.strip()}
+    return {"success": True, "count": len(ids)}
+
+
+def count_local_images():
+    """Count the Docker images stored on this machine."""
+    return _count_docker_ids(["docker", "images", "-q"])
+
+
+def count_running_containers():
+    """Count the Docker containers that are running right now."""
+    return _count_docker_ids(["docker", "ps", "-q"])
