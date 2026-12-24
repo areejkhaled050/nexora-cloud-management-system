@@ -1,6 +1,10 @@
 """Docker Management page.
+   Owner: Person 2
 
-Owner: Person 2
+
+
+
+
 Tab "Images": list all local images and search them (Person 2).
 Tab "Dockerfile & Build": reserved for Person 1's Create Dockerfile and
 Build Image UI (the functions live in Person 1's section of docker_manager.py).
