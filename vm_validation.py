@@ -120,6 +120,8 @@ def validate_vm_name(name):
     for ch in name:
         if not ((ch.isascii() and ch.isalnum()) or ch in "-_"):
             return "VM name can only contain letters, numbers, - and _."
+    if name.isdigit():
+        return "VM name cannot be a number."
     return None
 
 

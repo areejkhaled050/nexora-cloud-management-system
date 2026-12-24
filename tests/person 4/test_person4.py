@@ -29,6 +29,8 @@ class ValidationRulesTests(unittest.TestCase):
             vv.validate_vm_name("bad name!"),
             "VM name can only contain letters, numbers, - and _.",
         )
+        self.assertEqual(vv.validate_vm_name("123"), "VM name cannot be a number.")
+        self.assertEqual(vv.validate_vm_name("007"), "VM name cannot be a number.")
 
     def test_validate_disk_format(self):
         self.assertIsNone(vv.validate_disk_format("qcow2"))
@@ -115,6 +117,11 @@ class VmManagerPerson4Tests(unittest.TestCase):
         self.assertIn("VM name", joined)
         self.assertIn("Disk format", joined)
         self.assertIn("RAM must be at least", joined)
+
+        numeric = dict(config, name="123")
+        num_result = vm_manager.validate_vm_config(numeric, disk_dir=".")
+        self.assertFalse(num_result["success"])
+        self.assertIn("VM name cannot be a number.", num_result["errors"])
 
     def test_count_vms(self):
         with tempfile.TemporaryDirectory() as td:

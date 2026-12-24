@@ -37,6 +37,7 @@
 | V15 | `validate_disk_location` empty | `""` | `"Disk file path cannot be empty."` |
 | V16 | `validate_disk_location` missing folder | path inside non-existent folder | `"Folder does not exist: ..."` |
 | V17 | `validate_vm_settings` collects errors | bad ISO/RAM/CPUs/disk/path | `success=False` and multiple error messages |
+| V18 | `validate_vm_name` all digits | `"123"`, `"007"` | `"VM name cannot be a number."` |
 
 ## 2. VM manager – Person 4 section (`vm_manager.py`)
 
@@ -47,7 +48,7 @@
 | M01 | `validate_vm_config` not a dict | `"nope"` | `success=False`, `"VM settings must be a dictionary."` |
 | M02 | `validate_vm_config` missing keys | `{"name":"vm"}` | `success=False`, errors list missing settings |
 | M03 | `validate_vm_config` valid config | valid dict + real temp ISO + temp disk dir | `success=True`, `errors=[]` |
-| M04 | `validate_vm_config` invalid values | bad name/ram/cpus/disk/format/iso | `success=False`, errors include name/format/RAM messages |
+| M04 | `validate_vm_config` invalid values | bad name (including all-digit name)/ram/cpus/disk/format/iso | `success=False`, errors include name/format/RAM messages |
 | M05 | `count_vms` counts disks | folder with `a.qcow2`, `b.raw`, `notes.txt` | `{"success": True, "count": 2}` |
 | M06 | `count_vms` missing folder | non-existent dir | `{"success": True, "count": 0}` |
 

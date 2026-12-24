@@ -24,7 +24,7 @@ Implemented checks:
 - **ISO checks** (`validate_iso`): path not empty, ends with `.iso`, file exists, file is readable.
 - **Resource limits (dynamic, read from this machine)**: RAM at least 512 MB and at most free RAM (`free_ram_mb()`, `validate_ram`), CPUs 1 to `os.cpu_count()` (`validate_cpus`), disk at least 1 GB and at most free disk space in the target folder (`validate_disk_size`).
 - **Permissions/location** (`validate_disk_location`): disk folder must exist and be writable.
-- **Name/format checks**: `validate_vm_name` (non-empty, <= 50 chars, safe chars only), `validate_disk_format` (`qcow2` or `raw`).
+- **Name/format checks**: `validate_vm_name` (non-empty, <= 50 chars, safe chars only, not all digits), `validate_disk_format` (`qcow2` or `raw`).
 - **Aggregate check** (`validate_vm_settings`): collects all errors and returns `{"success": bool, "errors": [...]}`.
 
 Design choice: return friendly error messages (not exceptions) so the GUI can display them directly.

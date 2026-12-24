@@ -115,7 +115,7 @@ These functions are used to check VM settings before creating a VM.
 ### Validation rules (`vm_validation.py`)
 | Field | Rule |
 |---|---|
-| VM name | not empty, max 50 chars, only letters/numbers/`-`/`_` |
+| VM name | not empty, max 50 chars, only letters/numbers/`-`/`_`, cannot be only digits |
 | RAM | whole number, at least 512 MB and at most the free RAM on this machine |
 | CPUs | whole number, at least 1 and at most `os.cpu_count()` |
 | Disk size | whole number, at least 1 GB and at most the free disk space in the VM folder |
