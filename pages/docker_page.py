@@ -12,6 +12,7 @@ from tkinter import filedialog
 import customtkinter as ctk
 
 import docker_manager
+from .image_actions import add_image_actions
 import theme
 
 COLUMNS = (
@@ -88,6 +89,7 @@ class DockerPage(ctk.CTkFrame):
                                    font=theme.body_font(), anchor="w")
         self.status.pack(fill="x", padx=22, pady=(0, 8))
 
+        add_image_actions(self, box)
         table_frame, self.tree = theme.create_table(box, COLUMNS)
         table_frame.pack(fill="both", expand=True, padx=18, pady=(0, 18))
 

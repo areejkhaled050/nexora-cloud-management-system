@@ -6,9 +6,14 @@ This file only builds the window and the sidebar. Each page lives in its
 own file in pages/, so team members do not need to edit this file.
 """
 
+
+
 import customtkinter as ctk
 
 import theme
+import restyle
+from pages.about_page import AboutPage
+from pages.monitor_page import MonitorPage
 from pages import ContainersPage, DockerHubPage, DockerPage, OverviewPage, VMsPage
 
 # Sidebar order: (button label, icon, page class)
@@ -18,6 +23,8 @@ PAGES = [
     ("Docker Management", "◧", DockerPage),
     ("Containers", "▦", ContainersPage),
     ("DockerHub", "☁", DockerHubPage),
+    ("Monitoring", "◉", MonitorPage),
+    ("About", "ⓘ", AboutPage),
 ]
 
 
@@ -26,6 +33,8 @@ class App(ctk.CTk):
 
     def __init__(self):
         super().__init__(fg_color=theme.BG)
+        self.withdraw()  # build off screen so nothing flickers
+        self.current = None
         self.title("Nexora Cloud Management System")
         self.geometry("1180x740")
         self.minsize(980, 620)
@@ -36,6 +45,8 @@ class App(ctk.CTk):
         self._build_sidebar()
         self._build_pages()
         self.show_page("Overview")
+        self.update_idletasks()
+        self.after(50, self.deiconify)
 
     def _build_sidebar(self):
         sidebar = ctk.CTkFrame(self, fg_color=theme.PANEL, corner_radius=24,
@@ -100,7 +111,11 @@ class App(ctk.CTk):
 
     def show_page(self, name):
         """Bring a page to the front and highlight its sidebar button."""
+        if name == self.current:
+            return
+        self.current = name
         self.pages[name].tkraise()
+        getattr(self.pages[name], "on_show", lambda: None)()
         for button_name, button in self.nav_buttons.items():
             if button_name == name:
                 button.configure(fg_color=theme.PURPLE, text_color="#ffffff",
@@ -112,6 +127,7 @@ class App(ctk.CTk):
 
 def main():
     theme.apply_theme()
+    restyle.apply()
     app = App()
     app.mainloop()
 
